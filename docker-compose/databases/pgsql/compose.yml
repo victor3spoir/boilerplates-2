@@ -22,13 +22,13 @@ services:
       -c config_file=/etc/postgresql/postgresql.conf
       -c hba_file=/etc/postgresql/pg_hba.conf
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD_FILE: "/run/secrets/pg_password"
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: postgres
     volumes:
       - pgsql-vol:/var/lib/postgresql
-      - ./scripts:/scripts
-      - ./backups:/backups
+
     networks:
       db-net:
     ports:
@@ -38,8 +38,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-    secrets:
-      - pg_password
+
     configs:
       - source: postgres_config
         target: /etc/postgresql/postgresql.conf
@@ -51,14 +50,6 @@ services:
       traefik.tcp.routers.pgsql-rtr.entrypoints: "pgsql"
       traefik.tcp.routers.pgsql-rtr.rule: "HostSNI(`*`)"
       traefik.tcp.routers.pgsql-rtr.service: "pgsql-svc"
-
-      ofelia.enabled: true
-      ofelia.job-exec.daily-backup.schedule: "0 2 * * *"
-      ofelia.job-exec.daily-backup.command: "dos2unix /scripts/backup.sh && ./scripts/backup.sh"
-
-secrets:
-  pg_password:
-    file: "./secrets/pg_password"
 
 configs:
   postgres_config:

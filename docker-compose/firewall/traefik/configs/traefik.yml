@@ -44,8 +44,8 @@ entryPoints:
     # transport:
     #   respondingTimeouts:
     #     readTimeout: 30m
-  pgsql:
-    address: ":5432"
+  # pgsql:
+  #   address: ":5432"
 
 providers:
   docker:

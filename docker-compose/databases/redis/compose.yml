@@ -1,8 +1,5 @@
 name: redis
 
-
-
-
 services:
   redis:
     image: redis:8-alpine

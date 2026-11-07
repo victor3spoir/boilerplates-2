@@ -1,0 +1,57 @@
+
+# yaml-language-server: $schema=https://lefthook.dev/schema.json
+
+pre-commit:
+  # Sequential: fix files before running checks
+  parallel: false
+
+  jobs:
+    - name: whitespace-fix
+      tags: [quality, formatting]
+      glob: "*.{yml,yaml,hocon}"
+      stage_fixed: true
+      run: python ./fix-whitespace.py {staged_files}
+
+    - name: whitespace-check
+      run: git diff --cached --check
+
+    - name: secrets-scan
+      tags: [security, secrets]
+      run: >-
+        docker compose -f compose.hooks.yml
+        run --rm -T --no-deps betterleaks
+        git . --pre-commit --staged --verbose --redact --no-banner --confidence medium
+
+    - name: shellcheck
+      tags: [shell, lint]
+      glob: "*.sh"
+      run: >-
+        docker compose -f compose.hooks.yml
+        run --rm -T --no-deps shellcheck
+        {staged_files}
+
+commit-msg:
+  jobs:
+    - name: conventional-commits
+      tags: [commit, quality]
+      run: >-
+        grep -Eq '^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert|security)(\([a-zA-Z0-9._/-]+\))?!?: .+$|^Merge |^Revert ' "{1}"
+      fail_text: "Use Conventional Commits, e.g. feat(docker): add PostgreSQL HA"
+
+pre-push:
+  parallel: true
+
+  jobs:
+    - name: secrets-scan
+      tags: [security, secrets]
+      run: >-
+        docker compose -f compose.hooks.yml
+        run --rm -T --no-deps betterleaks
+        git . --redact --no-banner --confidence medium
+
+    - name: iac-security
+      tags: [security, iac]
+      run: >-
+        docker compose -f compose.hooks.yml
+        run --rm -T --no-deps trivy
+        config --severity HIGH,CRITICAL --exit-code 1 /workspace

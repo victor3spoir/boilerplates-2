@@ -1,0 +1,39 @@
+name: rabbitmq
+
+services:
+  rabbitmq:
+    image: rabbitmq:4.3.5-management
+    container_name: rabbitmq_persistent
+    restart: unless-stopped
+    deploy:
+      resources:
+        reservations:
+          memory: "500MiB"
+          cpus: "0.25"
+    expose:
+      - 5672 #AMQP
+      - 15672 #UI
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: [ "CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity" ]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    environment:
+      - RABBITMQ_NODENAME=rabbitmq@rabbitmq_persistent
+      - RABBITMQ_DEFAULT_USER=${RABBITMQ_DEFAULT_USER:-rabbitmq}
+      - RABBITMQ_DEFAULT_PASS=${RABBITMQ_DEFAULT_PASS:-rabbitmq}
+      - RABBITMQ_ERLANG_COOKIE=MY_SECRET_CLUSTER_COOKIE
+    volumes:
+      - rabbitmq-vol:/var/lib/rabbitmq
+      - rabbitmq-logs:/var/log/rabbitmq
+
+volumes:
+  rabbitmq-vol:
+    name: rabbitmq-vol
+    driver: local
+  rabbitmq-logs:
+    name: rabbitmq-logs
+    driver: local

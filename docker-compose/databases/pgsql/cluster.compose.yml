@@ -1,0 +1,98 @@
+name: postgres-cluster
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-replica-common: &replica-common
+  image: postgres:18-alpine
+  user: postgres
+  restart: unless-stopped
+  entrypoint: ["/bin/sh", "/scripts/start-replica.sh"]
+  logging: *logging
+  environment: &replica-env
+    REPLICATION_PASSWORD: ${REPLICATION_PASSWORD:?Set REPLICATION_PASSWORD in .env}
+  depends_on:
+    postgres-01:
+      condition: service_healthy
+  configs:
+    - source: postgres_config
+      target: /etc/postgresql/postgresql.conf
+    - source: postgres_hba_config
+      target: /etc/postgresql/pg_hba.conf
+  networks: [db-net]
+
+services:
+  postgres-01:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: appdb
+      REPLICATION_PASSWORD: ${REPLICATION_PASSWORD:?Set REPLICATION_PASSWORD in .env}
+    command:
+      - postgres
+      - -c
+      - config_file=/etc/postgresql/postgresql.conf
+      - -c
+      - hba_file=/etc/postgresql/pg_hba.conf
+    volumes:
+      - pg1_data:/var/lib/postgresql
+    configs:
+      - source: initialize_replica
+        target: /docker-entrypoint-initdb.d/initialize-replica.sh
+      - source: postgres_config
+        target: /etc/postgresql/postgresql.conf
+      - source: postgres_hba_config
+        target: /etc/postgresql/pg_hba.conf
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d appdb"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    networks: [db-net]
+
+  postgres-02:
+    <<: *replica-common
+    hostname: postgres-02
+    environment:
+      <<: *replica-env
+      REPLICA_NAME: postgres-02
+    volumes:
+      - pg2_data:/var/lib/postgresql
+      - ./scripts/start-replica.sh:/scripts/start-replica.sh:ro
+
+
+  postgres-03:
+    <<: *replica-common
+    hostname: postgres-03
+    environment:
+      <<: *replica-env
+      REPLICA_NAME: postgres-03
+    volumes:
+      - pg3_data:/var/lib/postgresql
+      - ./scripts/start-replica.sh:/scripts/start-replica.sh:ro
+
+
+configs:
+  postgres_config:
+    file: "./configs/postgresql.conf"
+  postgres_hba_config:
+    file: "./configs/pg_hba.conf"
+  initialize_replica:
+    file: "./scripts/01-replication-user.sh"
+
+networks:
+  db-net: {}
+
+volumes:
+  pg1_data: {}
+  pg2_data: {}
+  pg3_data: {}

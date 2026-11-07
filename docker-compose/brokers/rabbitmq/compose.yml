@@ -1,0 +1,104 @@
+name: rabbitmq
+
+x-rabbitmq: &rabbitmq
+  image: rabbitmq:4.3.5-management
+  restart: unless-stopped
+  deploy:
+    resources:
+      reservations:
+        memory: "500MiB"
+        cpus: "0.25"
+  expose:
+    - 15672 #UI
+    - 5672 #AMQP
+  logging:
+    driver: "json-file"
+    options:
+      max-size: "50m"
+      max-file: "3"
+  configs:
+    - source: rabbitmq_conf
+      target: /etc/rabbitmq/conf.d/20-cluster.conf
+  healthcheck:
+    test: [ "CMD", "rabbitmq-diagnostics", "-q", "ping" ]
+    interval: 10s
+    timeout: 10s
+    retries: 12
+    start_period: 60s
+  stop_grace_period: 60s
+
+x-rabbitmq-environment: &rabbitmq-environment
+  RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:-rabbitmq}
+  RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:-rabbitmq}
+  RABBITMQ_ERLANG_COOKIE: ${RABBITMQ_ERLANG_COOKIE:-MY_SECRET_CLUSTER_COOKIE}
+
+services:
+  rabbitmq-1:
+    <<: *rabbitmq
+    hostname: rabbitmq-1
+    ports:
+      - "5672:5672"
+      # - "15672:15672"
+    environment:
+      <<: *rabbitmq-environment
+      RABBITMQ_NODENAME: "rabbitmq@rabbitmq-1"
+    volumes:
+      - rabbitmq-1-vol:/var/lib/rabbitmq
+      # - rabbitmq-logs:/var/log/rabbitmq
+    labels:
+      traefik.enable: true
+      traefik.http.services.rabbitmq-mgmt-svc.loadbalancer.server.port: 15672
+      traefik.http.routers.rabbitmq-mgmt.rule: Host(`rabbitmq-mgmt.localhost`)
+      traefik.http.routers.rabbitmq-mgmt.entrypoints: websecure
+      traefik.http.routers.rabbitmq-mgmt.tls: true
+      traefik.http.routers.rabbitmq-mgmt.tls.certresolver: letsencrypt
+      traefik.http.routers.rabbitmq-mgmt.service: rabbitmq-mgmt-svc
+      # traefik.tcp.routers.rabbitmq-amqp.rule: HostSNI(*)
+      # traefik.tcp.routers.rabbitmq-amqp.entrypoints: amqp
+      # traefik.tcp.services.rabbitmq-amqp.loadbalancer.server.port: 5672
+
+  rabbitmq-2:
+    <<: *rabbitmq
+    hostname: rabbitmq-2
+    depends_on:
+      rabbitmq-1:
+        condition: service_healthy
+    environment:
+      <<: *rabbitmq-environment
+      RABBITMQ_NODENAME: "rabbitmq@rabbitmq-2"
+    volumes:
+      - rabbitmq-2-vol:/var/lib/rabbitmq
+
+  rabbitmq-3:
+    <<: *rabbitmq
+    hostname: rabbitmq-3
+    depends_on:
+      rabbitmq-1:
+        condition: service_healthy
+    environment:
+      <<: *rabbitmq-environment
+      RABBITMQ_NODENAME: "rabbitmq@rabbitmq-3"
+    volumes:
+      - rabbitmq-3-vol:/var/lib/rabbitmq
+
+configs:
+  rabbitmq_conf:
+    file: "./configs/rabbitmq.conf"
+
+volumes:
+  rabbitmq-1-vol:
+    name: rabbitmq-1-vol
+    driver: local
+  rabbitmq-logs:
+    name: rabbitmq-logs
+    driver: local
+  rabbitmq-2-vol:
+    driver: local
+  rabbitmq-3-vol:
+    driver: local
+
+networks:
+  docker-net:
+    external: true
+  rabbitmq-net:
+    internal: true

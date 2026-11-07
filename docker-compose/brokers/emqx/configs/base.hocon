@@ -1,25 +1,117 @@
-mqtt.max_clientid_len = 128
-
-node {
-  name = "emqx"
-  role = core
+telemetry {
+  enable = false
 }
 
-authentication = [
-  {
-    mechanism = password_based
-    backend = built_in_database
+log {
+  console {
+    enable = true
+    formatter = json
+    level = warning
+    time_offset = system
+    timestamp_format = auto
   }
-]
-
-authorization {
-  no_match = deny
-
-  sources = [
-    {
-      type = built_in_database
-    }
-  ]
 }
 
-allow_anonymous = false
+
+mqtt {
+  max_packet_size = 1MB
+  max_clientid_len = 65535
+  max_topic_levels = 128
+  max_qos_allowed = 2
+  max_topic_alias = 65535
+  retain_available = true
+  # idle_timeout = 30s
+  # keepalive_multiplier = 1.5
+  retry_interval = 30s
+  # server_keepalive = disabled
+  wildcard_subscription = true
+  exclusive_subscription = false
+  shared_subscription = true
+  shared_subscription_strategy = round_robin
+  max_subscriptions = infinity
+  upgrade_qos = false
+  max_inflight = 32
+  max_awaiting_rel = 100
+  await_rel_timeout = 300s
+  session_expiry_interval = 2h
+  max_mqueue_len = 1000
+  mqueue_priorities = disabled
+  mqueue_default_priority = lowest
+  mqueue_store_qos0 = true
+
+}
+
+
+
+flapping_detect {
+  enable = true
+  max_count = 15
+  window_time = 1m
+  ban_time = 5m
+}
+
+mqtt.limiter {
+  max_conn_rate = "1000/s"
+  max_conn_burst = "10000/60m"
+  messages_rate = "500/10s"
+  messages_burst = "10000/60m"
+  bytes_rate = "500KB/s"
+  bytes_burst = "100MB/60m"
+}
+
+
+
+dashboard {
+  listeners {
+    http {
+      bind = "0.0.0.0:18083"
+      max_connections = 512
+    }
+  }
+
+  token_expired_time = 60m
+  cors = false
+  swagger_support = false
+
+  unsuccessful_login_max_attempts = 5
+  unsuccessful_login_lock_duration = 10m
+  unsuccessful_login_interval = 5m
+
+}
+
+listeners.tcp.default {
+  bind = "0.0.0.0:1883"
+  max_connections = 1024000
+  enable_authn = false #false
+}
+
+listeners.ssl.default {
+  bind = "0.0.0.0:8883"
+  max_connections = 1024000
+  enable_authn = true
+  ssl_options {
+    cacertfile = "etc/certs/cacert.pem"
+    certfile = "etc/certs/cert.pem"
+    keyfile = "etc/certs/key.pem"
+    verify = verify_none
+    fail_if_no_peer_cert = false
+  }
+
+}
+
+listeners.ws.default {
+  bind = "0.0.0.0:8083"
+  max_connections = 1024000
+  websocket.mqtt_path = "/mqtt"
+}
+
+listeners.wss.default {
+  bind = "0.0.0.0:8084"
+  max_connections = 1024000
+  websocket.mqtt_path = "/mqtt"
+  ssl_options {
+    cacertfile = "etc/certs/cacert.pem"
+    certfile = "etc/certs/cert.pem"
+    keyfile = "etc/certs/key.pem"
+  }
+}

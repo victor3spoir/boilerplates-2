@@ -1,6 +1,5 @@
 name: frappe-devcontainer
 
-# bench new-site frontend --set-default  --mariadb-root-password Password123! --admin-password Password123! 
 # bench --site frontend set developer mode
 # bench --site frontend export-fixtures
 # bench --site frontend export-doc Article
@@ -49,7 +48,7 @@ services:
         condition: service_healthy
     image: frappe/bench:v5.29.1
     networks:
-      frappe-net: 
+      frappe-net:
     platform: linux/amd64
     restart: on-failure
     working_dir: /workspaces/frappe
@@ -74,7 +73,7 @@ services:
         condition: service_completed_successfully
     image: frappe/bench:v5.29.1
     networks:
-      frappe-net: 
+      frappe-net:
     platform: linux/amd64
     restart: on-failure
     working_dir: /workspaces/frappe/demo
@@ -86,13 +85,13 @@ services:
     command:
       - |
         echo "check apps"
-        ls -1 apps > sites/apps.txt; 
+        ls -1 apps > sites/apps.txt;
         echo "seting up config..."
-        bench set-config -g db_host $$DB_HOST; 
-        bench set-config -gp db_port $$DB_PORT; 
-        bench set-config -g redis_cache "redis://$$REDIS_CACHE"; 
-        bench set-config -g redis_queue "redis://$$REDIS_QUEUE"; 
-        bench set-config -g redis_socketio "redis://$$REDIS_QUEUE"; 
+        bench set-config -g db_host $$DB_HOST;
+        bench set-config -gp db_port $$DB_PORT;
+        bench set-config -g redis_cache "redis://$$REDIS_CACHE";
+        bench set-config -g redis_queue "redis://$$REDIS_QUEUE";
+        bench set-config -g redis_socketio "redis://$$REDIS_QUEUE";
         bench set-config -gp socketio_port $$SOCKETIO_PORT;
         bench set-config -g server_script_enabled 1;
         bench set-config -g developer_mode true
@@ -137,7 +136,7 @@ volumes:
     name: frappe-sites-vol
 
 networks:
-  docker-net: 
+  docker-net:
     external: true
   frappe-net:
 

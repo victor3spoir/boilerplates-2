@@ -1,0 +1,21 @@
+http:
+  serversTransports:
+    selfsigned:
+      insecureSkipVerify: true
+
+  routers:
+    srv-master-rtr:
+      rule: "Host(`srv-side.localhost`)"
+      entryPoints:
+        - websecure
+      tls:
+        certResolver: letsencrypt
+      service: srv-master
+
+    srv-apps-rtr:
+      rule: "Host(`*.srv-side.localhost`)"
+      entryPoints:
+        - websecure
+      tls:
+        certResolver: letsencrypt
+      service: srv-master

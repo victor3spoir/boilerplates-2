@@ -1,0 +1,6 @@
+http:
+  services:
+    srv-master:
+      loadBalancer:
+        servers:
+          - url: "http://srv-master.multipass:80"

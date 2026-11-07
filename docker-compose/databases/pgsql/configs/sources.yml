@@ -1,0 +1,5 @@
+- name: pgsql
+  kind: postgres
+  conn_str: $PGWATCH_MONITOR_URL
+  preset_metrics: basic
+  is_enabled: true

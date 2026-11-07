@@ -67,7 +67,6 @@ services:
       - ./configs/dynamic:/etc/traefik/dynamic:rw
     environment:
       TZ: UTC
-      DOCKER_HOST: tcp://traefik-socket-proxy:2375
       # CF_DNS_API_TOKEN: change-this-for-cloudflare-dns-challenge
       # SPACESHIP_API_KEY:
       # SPACESHIP_API_SECRET:

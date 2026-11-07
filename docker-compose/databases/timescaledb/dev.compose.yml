@@ -21,10 +21,10 @@ services:
       - '127.0.0.1:5432:5432'
     environment:
       POSTGRES_DB: postgres
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
-      - timescaldb-vol:/var/lib/postgresql/data
+      - timescaldb-vol:/var/lib/postgresql
 
 volumes:
   timescaldb-vol:

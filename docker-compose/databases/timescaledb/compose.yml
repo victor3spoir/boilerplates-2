@@ -1,12 +1,5 @@
 name: timescaledb
 
-configs:
-  postgres_config:
-    file: "./configs/postgresql.conf"
-  postgres_hba_config:
-    file: "./configs/pg_hba.conf"
-
-
 services:
   timescaledb:
     image: timescale/timescaledb:latest-pg18
@@ -41,13 +34,12 @@ services:
         target: /etc/postgresql/postgresql.conf
       - source: postgres_hba_config
         target: /etc/postgresql/pg_hba.conf
-    secrets:
-      - pg_password
+
     environment:
       POSTGRES_INITDB_ARGS: --data-checksums
       POSTGRES_DB: timescaledb
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD_FILE: "/run/secrets/pg_password"
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
 
     healthcheck:
       test: [ "CMD-SHELL", "pg_isready -U postgres" ]
@@ -64,17 +56,12 @@ services:
     read_only: false
     security_opt:
       - no-new-privileges:true
-    labels:
-      ofelia.enabled: true
-      ofelia.job-exec.daily-backup.schedule: "0 2 * * *"
-      ofelia.job-exec.daily-backup.command: "dos2unix /scripts/backup.sh && ./scripts/backup.sh"
 
-
-
-
-secrets:
-  pg_password:
-    file: "./secrets/pg_password"
+configs:
+  postgres_config:
+    file: "./configs/postgresql.conf"
+  postgres_hba_config:
+    file: "./configs/pg_hba.conf"
 
 networks:
   db-net:
@@ -84,4 +71,3 @@ volumes:
   timescaledb-vol:
     name: timescaledb-vol
     driver: local
-

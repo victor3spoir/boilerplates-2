@@ -1,24 +1,71 @@
 # https://getarcane.app/docs
-# arcane: arcane-admin
+
 name: arcane
 
 services:
-
-  arcane-db:
-    image: postgres:18-alpine
+  arcane-socket-proxy:
+    image: tecnativa/docker-socket-proxy:master
     logging:
       driver: json-file
       options:
         max-size: "10m"
         max-file: "3"
     restart: unless-stopped
+    privileged: true
+    deploy:
+      resources:
+        reservations:
+          memory: "100MiB"
+          cpus: "0.1"
+        limits:
+          memory: "200MiB"
+          cpus: "0.2"
+    expose:
+      - 2375
+    networks:
+      arcane-network:
+    environment:
+      LOG_LEVEL: info
+      PING: 1
+      VERSION: 1
+      INFO: 1
+      SYSTEM: 1
+      EVENTS: 1
+      CONTAINERS: 1
+      EXEC: 1
+      IMAGES: 1
+      NETWORKS: 1
+      VOLUMES: 1
+      DISTRIBUTION: 1
+      SWARM: 1
+      NODES: 1
+      SERVICES: 1
+      TASKS: 1
+      SECRETS: 1
+      CONFIGS: 1
+      POST: 1
+      PUT: 1
+      DELETE: 1
+      BUILD: 1
+      COMMIT: 1
+      AUTH: 1
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+
+  arcane-db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    networks:
+      arcane-network:
+    environment:
+      POSTGRES_DB: arcane
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     healthcheck:
       test: [ 'CMD-SHELL', 'pg_isready -U $$POSTGRES_USER' ]
       interval: 10s
       timeout: 5s
       retries: 5
-    networks:
-      arcane-net:
     deploy:
       resources:
         reservations:
@@ -27,92 +74,95 @@ services:
         limits:
           memory: "700MiB"
           cpus: "0.5"
-    environment:
-      POSTGRES_DB: arcane
-      POSTGRES_USER: arcane
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
       - arcane-db-vol:/var/lib/postgresql
 
-
-  arcane:
-    depends_on:
-      arcane-db:
-        condition: service_healthy
-    image: ghcr.io/getarcaneapp/manager:latest
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
-    restart: unless-stopped
-    expose:
-      - 3552
-    deploy:
-      resources:
-        reservations:
-          memory: "350MiB"
-          cpus: "0.25"
-        limits:
-          memory: "700MiB"
-          cpus: "0.5"
-    networks:
-      docker-net:
-      arcane-net:
+  arcane-web:
+    image: getarcaneapp/manager:latest
+    ports:
+      - '127.0.0.1:3552:3552'
     volumes:
       - arcane-vol:/app/data
-      - arcane-builds-vol:/builds
       - arcane-backups-vol:/backups
-      - /var/run/docker.sock:/var/run/docker.sock
+      - arcane-builds-vol:/builds
     environment:
       APP_URL: https://arcane.localhost
+      AUTO_LOGIN_USERNAME: ${AUTO_LOGIN_USERNAME}
+      AUTO_LOGIN_PASSWORD: ${AUTO_LOGIN_PASSWORD}
       PUID: 1000
       PGID: 1000
-      LOG_LEVEL: info
       LOG_JSON: true
+      ENABLE_GRAVATAR: true
+      TZ: UTC
       ENCRYPTION_KEY: ${ENCRYPTION_KEY}
-      JWT_SECRET: ${JWT_SECRET}
-      POSTGRES_DB: arcane
-      POSTGRES_USER: arcane
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      DATABASE_URL: postgresql://arcane:${POSTGRES_PASSWORD}@arcane-db:5432/arcane
+      DOCKER_HOST: tcp://arcane-socket-proxy:2375
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@arcane-db:5432/arcane
+      ARCANE_BACKUP_VOLUME_NAME: arcane-backups-vol
+      ALLOW_CLI_PASSWORD_RESET: true
+      ALLOW_CLI_MFA_RESET: true
+      # OTEL_METRICS_EXPORTER: otlp
+      # OTEL_TRACES_EXPORTER: otlp
+      # OTEL_LOGS_EXPORTER: otlp
+      # OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy-edge:4318
+      # OTEL_METRICS_EXPORTER: prometheus
+      # OTEL_EXPORTER_PROMETHEUS_HOST: 0.0.0.0
       # OIDC_ENABLED: true
-      # OIDC_CLIENT_ID: client-id
-      # OIDC_CLIENT_SECRET: clientsecret
+      # OIDC_CLIENT_ID: ${OIDC_CLIENT_ID}
+      # OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET}
       # OIDC_ISSUER_URL: https://keycloak.localhost
       # OIDC_SCOPES: openid email profile groups
-      # OIDC_SKIP_TLS_VERIFY: true
-      # OIDC_AUTO_REDIRECT_TO_PROVIDER: true
+      # OIDC_GROUPS_CLAIM: groups
       # OIDC_MERGE_ACCOUNTS: true
       # OIDC_PROVIDER_NAME: keycloak
-      ARCANE_BACKUP_VOLUME_NAME: arcane-backups-vol
-
+    networks:
+      arcane-network:
+      docker-net:
+    depends_on:
+      arcane-socket-proxy:
+        condition: service_started
+      arcane-db:
+        condition: service_healthy
+    cgroup: host
+    healthcheck:
+      test: [ 'CMD', './arcane', 'health', '--timeout', '2s' ]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
     labels:
-      traefik.enable: "true"
-      traefik.http.services.arcane-svc.loadbalancer.server.port: 3552
-      traefik.http.routers.arcane-rtr.entrypoints: websecure
-      traefik.http.routers.arcane-rtr.rule: Host(`arcane.localhost`)
-      traefik.http.routers.arcane-rtr.tls: true
-      traefik.http.routers.arcane-rtr.tls.certresolver: spaceship
-      traefik.http.routers.arcane-rtr.service: arcane-svc
-
+      traefik.enable: true
+      traefik.docker.network: docker-net
+      traefik.http.routers.arcane-grpc.rule: 'Host(`arcane.localhost`) && Path(`/api/tunnel/connect`) && Method(`POST`) && HeaderRegexp(`Content-Type`, `^application/grpc`)'
+      traefik.http.routers.arcane-grpc.entrypoints: websecure
+      traefik.http.routers.arcane-grpc.priority: 100
+      traefik.http.routers.arcane-grpc.tls.certresolver: letsencrypt
+      traefik.http.routers.arcane-grpc.service: arcane-grpc
+      traefik.http.services.arcane-grpc.loadbalancer.server.port: 3552
+      traefik.http.services.arcane-grpc.loadbalancer.server.scheme: h2c
+      traefik.http.routers.arcane-web.rule: Host(`arcane.localhost`)
+      traefik.http.routers.arcane-web.entrypoints: websecure
+      traefik.http.routers.arcane-web.priority: 10
+      traefik.http.routers.arcane-web.tls.certresolver: letsencrypt
+      traefik.http.routers.arcane-web.service: arcane-web
+      traefik.http.services.arcane-web.loadbalancer.server.port: 3552
+      traefik.http.services.arcane-web.loadbalancer.server.scheme: http
 
 networks:
   docker-net:
     external: true
-  arcane-net:
-    internal: true
+  arcane-network:
+    driver: bridge
+    name: arcane-network
 
 volumes:
+  arcane-db-vol:
+    name: arcane-db-vol
   arcane-vol:
     name: arcane-vol
-    driver: local
-  arcane-builds-vol:
-    name: arcane-builds-vol
-    driver: local
   arcane-backups-vol:
     name: arcane-backups-vol
     driver: local
-  arcane-db-vol:
-    name: arcane-db-vol
+  arcane-builds-vol:
+    name: arcane-builds-vol
     driver: local

@@ -1,23 +1,4 @@
 http:
-  # services:
-  #   srv-master:
-  #     loadBalancer:
-  #       servers:
-  #         - url: "http://srv-master.multipass:80"
-
-  # routers:
-  #   srv-master-rtr:
-  #     rule: "Host(`srv-side.localhost`)"
-  #     entryPoints:
-  #       - websecure
-  #     tls:
-  #       certResolver: letsencrypt
-  #     service: srv-master
-
-  serversTransports:
-    selfsigned:
-      insecureSkipVerify: true
-
   middlewares:
     crowdsec:
       plugin:
@@ -27,16 +8,17 @@ http:
           crowdsecLapiKey: IyR2HhiL8N6SttEx9U8cQLduP3ABplzxGtXca9okwQc
           crowdsecAppsecEnabled: true
           crowdsecAppsecHost: crowdsec:7422
-  
+
     api-ratelimit-mdl:
       rateLimit:
         average: 100
         burst: 200
+
     https-redirect-mdl:
       redirectScheme:
         scheme: https
         permanent: true
-    
+
     internal-allowlist-mdl:
       ipAllowList:
         sourceRange:
@@ -48,12 +30,14 @@ http:
         average: 50
         burst: 200
         period: 1s
+
     chain-web-security-mdl:
       chain:
         middlewares:
           - header-web-security-mdl
           - ratelimit-webapp-mdl
           - compress-security-mdl
+
     compress-security-mdl:
       compress:
         excludedContentTypes:
@@ -92,4 +76,3 @@ http:
           - x-lazy-pagination
           - x-disable-pagination
         accessControlMaxAge: 100
-

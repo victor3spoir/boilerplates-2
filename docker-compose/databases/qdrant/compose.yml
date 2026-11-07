@@ -13,8 +13,8 @@ x-qdrant: &qdrant
     QDRANT__CLUSTER__ENABLED: true
     QDRANT_ALLOW_RECOVERY_MODE: true
     QDRANT__SERVICE__JWT_RBAC: true
-    QDRANT__SERVICE__API_KEY: xxxxxxxxxxxxxxxxxxxxxxxxxxx
-    QDRANT__SERVICE__READ_ONLY_API_KEY: xxxxxxxxxxxxxxxxxxxxxxxxxxx
+    QDRANT__SERVICE__API_KEY: ${QDRANT__SERVICE__API_KEY}
+    QDRANT__SERVICE__READ_ONLY_API_KEY: ${QDRANT__SERVICE__READ_ONLY_API_KEY}
   deploy:
     resources:
       reservations:
@@ -30,7 +30,7 @@ x-qdrant: &qdrant
 services:
   qdrant-01:
     <<: *qdrant
-    container_name: qdrant-01
+    hostname: qdrant-01
     command: ./qdrant --uri http://qdrant-01:6335
     networks:
       docker-net:
@@ -59,7 +59,7 @@ services:
 
   qdrant-02:
     <<: *qdrant
-    container_name: qdrant-02
+    hostname: qdrant-02
     command: ./qdrant --bootstrap http://qdrant-01:6335 --uri http://qdrant-02:6335
     networks:
       qdrant-net:
@@ -67,7 +67,7 @@ services:
       - qdrant-02-vol:/qdrant/storage
   qdrant-03:
     <<: *qdrant
-    container_name: qdrant-03
+    hostname: qdrant-03
     command: ./qdrant --bootstrap http://qdrant-01:6335 --uri http://qdrant-03:6335
     networks:
       qdrant-net:
