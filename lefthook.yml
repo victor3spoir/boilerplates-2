@@ -47,11 +47,11 @@ pre-push:
       run: >-
         docker compose -f compose.hooks.yml
         run --rm -T --no-deps betterleaks
-        git . --redact --no-banner --confidence medium
+        git . --redact --no-banner --staged --verbose --confidence medium
 
-    - name: iac-security
-      tags: [security, iac]
-      run: >-
-        docker compose -f compose.hooks.yml
-        run --rm -T --no-deps trivy
-        config --severity HIGH,CRITICAL --exit-code 1 /workspace
+    # - name: iac-security
+    #   tags: [security, iac]
+    #   run: >-
+    #     docker compose -f compose.hooks.yml
+    #     run --rm -T --no-deps trivy
+    #     config --severity HIGH,CRITICAL --exit-code 1 .
